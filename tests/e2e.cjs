@@ -25,17 +25,25 @@ const { chromium } = require('playwright');
   ok('search empty state', (await page.textContent('#results')).includes('រកមិនឃើញ'));
 
   // drug detail
-  await page.goto('http://localhost:8080/index.html#/drug/amlodipine', { waitUntil: 'networkidle' });
+  await page.goto('http://localhost:8080/index.html#/drug/warfarin', { waitUntil: 'networkidle' });
   ok('placeholder drug shows "being updated", not a number', (await page.textContent('#app')).includes('កំពុងធ្វើបច្ចុប្បន្នភាព'));
   await page.goto('http://localhost:8080/index.html#/drug/amoxicillin', { waitUntil: 'networkidle' });
   const amox = await page.textContent('#app');
-  ok('Amoxicillin shows real WHO dosing (renal tiers)', amox.includes('eGFR 10 - 30 mL/min') && amox.includes('40 mg/kg/dose'));
+  ok('Amoxicillin shows real WHO dosing (renal tiers)', amox.includes('eGFR 10-30 mL/min') && amox.includes('40 mg/kg'));
   ok('Amoxicillin shows pending-review badge, not "verified"', amox.includes('រង់ចាំការពិនិត្យគ្លីនិក') && !amox.includes('បានផ្ទៀងផ្ទាត់'));
-  ok('Amoxicillin lists all 4 interaction notes (Methotrexate, Allopurinol...)', amox.includes('Methotrexate') && amox.includes('Allopurinol'));
+  ok('Amoxicillin lists interaction notes (Methotrexate, Allopurinol)', amox.includes('Methotrexate') && amox.includes('Allopurinol'));
   await page.screenshot({ path: 'screenshots/03-drug.png', fullPage: true });
 
-  // draft drug hidden
+  // imported drug page: bold markup rendered, registration flagged unverified
   await page.goto('http://localhost:8080/index.html#/drug/enalapril', { waitUntil: 'networkidle' });
+  const enal = await page.innerHTML('#app');
+  ok('imported drug: **bold** rendered as <strong>, no raw asterisks', enal.includes('<strong>') && !(await page.textContent('#app')).includes('**'));
+  ok('imported drug: registration shown as unverified vs DDF', (await page.textContent('#app')).includes('មិនទាន់ផ្ទៀងផ្ទាត់ DDF'));
+  await page.goto('http://localhost:8080/index.html#/reference', { waitUntil: 'networkidle' });
+  ok('reference lists imported drugs (>= 25)', (await page.locator('a.result[href^="#/drug/"]').count()) >= 25);
+
+  // draft drug hidden
+  await page.goto('http://localhost:8080/index.html#/drug/mock-draft', { waitUntil: 'networkidle' });
   ok('draft drug is hidden (not found)', (await page.textContent('#app')).includes('រកមិនឃើញ'));
 
   // disease
@@ -68,7 +76,7 @@ const { chromium } = require('playwright');
   await page.click('form[data-form="addDrug"] button[type="submit"]');
   await page.waitForTimeout(200);
   txt = await page.textContent('#app');
-  ok('moderate found for Amlodipine+Simvastatin', txt.includes('មធ្យម'));
+  ok('major found for Amlodipine+Simvastatin (from amlodipine file)', txt.includes('ធ្ងន់ធ្ងរ') && txt.includes('Simvastatin'));
 
   // calculators
   await page.goto('http://localhost:8080/index.html#/calc/bmi', { waitUntil: 'networkidle' });

@@ -5,7 +5,9 @@
   "type": "module",
   "description": "PetMabDrug — clinical reference PWA (MVP prototype, mock data)",
   "scripts": {
-    "test": "node --test tests/lib.test.mjs",
-    "start": "python3 -m http.server 8080"
+    "test": "node scripts/build-drugs.mjs --check && node --test tests/lib.test.mjs",
+    "start": "python3 -m http.server 8080",
+    "build:drugs": "node scripts/build-drugs.mjs",
+    "check:drugs": "node scripts/build-drugs.mjs --check"
   }
 }

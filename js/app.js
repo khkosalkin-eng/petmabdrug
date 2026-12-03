@@ -21,7 +21,8 @@ const NAV_OF_ROUTE = {
 };
 
 // Only published content is visible to end users (governance rule).
-const PUB_DRUGS = DRUGS.filter(d => d.governance.status === "published");
+const PUB_DRUGS = DRUGS.filter(d => d.governance.status === "published")
+  .sort((a, b) => a.name_en.localeCompare(b.name_en, "en"));
 const PUB_DISEASES = DISEASES.filter(d => d.governance.status === "published");
 const INDEX = buildIndex({ drugs: PUB_DRUGS, diseases: PUB_DISEASES, calculators: CALCULATORS });
 
@@ -65,6 +66,8 @@ function lookup(type, id) {
   if (type === "calc") return CALCULATORS.find(x => x.id === id);
   return undefined;
 }
+// អក្សរដិត **...** ពីឯកសារប្រភព (escape មុន រួចបំប្លែងតែ ** ប៉ុណ្ណោះ)
+function fmt(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>"); }
 function drugName(id) { return PUB_DRUGS.find(d => d.id === id)?.name_en || id; }
 function itemHref(type, id) { return `#/${type}/${id}`; }
 
@@ -185,21 +188,24 @@ function viewDrug(id) {
     const v = d.sections.dosing[k];
     let value;
     if (isPending(v) || v == null) value = `<span class="pending">កំពុងធ្វើបច្ចុប្បន្នភាព</span>`;
-    else if (Array.isArray(v)) value = `<ul>${v.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+    else if (Array.isArray(v)) value = `<ul>${v.map(x => `<li>${fmt(x)}</li>`).join("")}</ul>`;
     else value = `<span>${esc(v)}</span>`;
     return `<div class="dose-row"><b>${label}</b>${value}</div>`;
   };
-  const list = arr => `<ul>${arr.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  const list = arr => `<ul>${arr.map(x => `<li>${fmt(x)}</li>`).join("")}</ul>`;
   const ints = d.sections.interactions.map(pid => PUB_DRUGS.find(x => x.id === pid)).filter(Boolean);
+  // "ចុះបញ្ជី" ក្នុងឯកសារប្រភពមិនទាន់ផ្ទៀងផ្ទាត់នឹងបញ្ជី DDF ទេ — បង្ហាញថាមិនទាន់ផ្ទៀងផ្ទាត់
   const regBadge = d.registration_kh.status === "registered"
     ? `<span class="badge ok">✔ ចុះបញ្ជីក្នុងស្រុក</span>`
-    : `<span class="badge">ស្ថានភាពចុះបញ្ជី: មិនទាន់ញ្ជាក់</span>`;
+    : d.registration_kh.status === "claimed_unverified"
+      ? `<span class="badge warn">ចុះបញ្ជី (តាមឯកសារ · មិនទាន់ផ្ទៀងផ្ទាត់ DDF)</span>`
+      : `<span class="badge">ស្ថានភាពចុះបញ្ជី: មិនទាន់ញ្ជាក់</span>`;
   return `${topbar(d.name_en, {
       subtitle: d.name_km ? `${d.name_km} · ${d.drug_class}` : d.drug_class,
       right: favBtn("drug", id),
     })}
-    <div class="badges">${regBadge}<span class="badge ${d.governance.review === "pending" ? "warn" : ""}">${d.governance.review === "pending" ? "ប្រភព WHO · រង់ចាំការពិនិត្យគ្លីនិក" : "ទិន្នន័យសាកល្បង (mock)"}</span></div>
-    <section class="summary"><h2>⚡ សង្ខេប ៣០ វិនាទី</h2><ul>${d.summary_30s.map(s => `<li>${esc(s)}</li>`).join("")}</ul></section>
+    <div class="badges">${regBadge}<span class="badge ${d.governance.review === "pending" ? "warn" : ""}">${d.governance.review === "pending" ? "ប្រភពសង្ខេប WHO · រង់ចាំការពិនិត្យគ្លីនិក" : "ទិន្នន័យសាកល្បង (mock)"}</span></div>
+    <section class="summary"><h2>⚡ សង្ខេប ៣០ វិនាទី</h2><ul>${d.summary_30s.map(s => `<li>${fmt(s)}</li>`).join("")}</ul></section>
     <nav class="tabs" aria-label="ផ្នែក">
       <a href="#" data-jump="dr-ov">ទិដ្ឋភាព</a>
       <a href="#" data-jump="dr-use">ការប្រើ</a>
@@ -207,7 +213,7 @@ function viewDrug(id) {
       <a href="#" data-jump="dr-ae">ផលប៉ះពាល់</a>
       <a href="#" data-jump="dr-int">អន្តរកម្ម</a>
     </nav>
-    <details id="dr-ov" open><summary>ទិដ្ឋភាពទូទៅ</summary><p>${esc(d.sections.overview)}</p></details>
+    <details id="dr-ov" open><summary>ទិដ្ឋភាពទូទៅ</summary><p>${fmt(d.sections.overview)}</p></details>
     <details id="dr-use" open><summary>ការប្រើប្រាស់</summary>${list(d.sections.indications)}</details>
     <details id="dr-dose" open><summary>កម្រិតប្រើ</summary>
       ${pops.map(doseRow).join("")}
@@ -320,8 +326,9 @@ function viewInteractions(params) {
       if (!items.length) continue;
       results += `<div class="sev-group"><div class="sev-head"><span>${SEV_LABEL[sev]}</span><span>${items.length}</span></div>
         ${items.map(r => `<div class="sev-item"><b class="en">${esc(drugName(r.drug_a))} ↔ ${esc(drugName(r.drug_b))}</b>
-          <div class="muted">យន្តការ: ${esc(r.mechanism_km || r.mechanism_en)}</div>
-          <div>ការណែនាំ: ${esc(r.management_km || r.management_en)}</div></div>`).join("")}</div>`;
+          <div class="muted">យន្តការ: ${fmt(r.mechanism_km || r.mechanism_en)}</div>
+          <div>ការណែនាំ: ${fmt(r.management_km || r.management_en)}</div>
+          ${r.listed ? `<div class="muted">តាមការចុះបញ្ជីក្នុងទំព័រ ${esc(drugName(r.from))}: "${esc(r.listed)}"</div>` : ""}</div>`).join("")}</div>`;
     }
     if (res.missing.length) {
       results += `<div class="callout warn">⚠ ${res.missing.length} គូ​មិនមានទិន្នន័យ (មិនមែនមានន័យថាគ្មានអន្តរកម្មទេ):<br>

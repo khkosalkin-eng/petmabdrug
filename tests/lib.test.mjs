@@ -129,47 +129,79 @@ test("draft entries exist in data but are flagged draft (filtered in the app)", 
   assert.ok(drafts.length > 0);
 });
 
-// ---------- Amoxicillin data integrity (WHO-sourced content) ----------
+// ---------- imported drug data (content/drugs/*.txt → drugs.generated.js) ----------
 import { SOURCES, PENDING } from "../js/data.js";
+import { buildAll } from "../scripts/build-drugs.mjs";
 
-test("Amoxicillin: all four dosing populations filled with real (non-placeholder) lines", () => {
-  const a = DRUGS.find(d => d.id === "amoxicillin");
-  for (const k of ["adult", "child", "pregnancy", "renal"]) {
-    const v = a.sections.dosing[k];
-    assert.ok(Array.isArray(v) && v.length > 0, `${k} should be a non-empty array`);
-    assert.ok(v.every(x => typeof x === "string" && x.length > 0 && x !== PENDING));
-  }
-  assert.equal(a.sections.dosing.renal.length, 3); // eGFR >=30, 10-30, <10
+const REAL = DRUGS.filter(d => d.governance.source_ids.some(s => s.startsWith("src_who")));
+const need = (id) => DRUGS.find(d => d.id === id);
+
+test("imports exactly 24 drugs from the five source files", () => {
+  assert.equal(REAL.length, 24);
+  assert.equal(new Set(REAL.map(d => d.id)).size, 24);
 });
 
-test("Amoxicillin: cites WHO source and is marked pending clinical review (not 'verified')", () => {
-  const a = DRUGS.find(d => d.id === "amoxicillin");
-  assert.ok(a.governance.source_ids.includes("src_who_001"));
-  assert.ok(SOURCES.src_who_001);
-  assert.equal(a.governance.review, "pending");
-});
-
-test("Amoxicillin: Cambodian registration is NOT claimed without evidence", () => {
-  const a = DRUGS.find(d => d.id === "amoxicillin");
-  assert.notEqual(a.registration_kh.status, "registered");
-});
-
-test("Amoxicillin: key dose figures from the source are present exactly", () => {
-  const a = DRUGS.find(d => d.id === "amoxicillin");
-  const all = JSON.stringify(a.sections.dosing);
-  for (const needle of ["500 mg", "1000 mg", "25 mg/kg/day", "50 mg/kg/day", "40 mg/kg/dose", "80 mg/kg/day", "250 mg", "eGFR < 10 mL/min"]) {
-    assert.ok(all.includes(needle), `missing ${needle}`);
+test("every imported drug: 4 dosing populations non-empty, no placeholders, cited source exists", () => {
+  for (const d of REAL) {
+    for (const k of ["adult", "child", "pregnancy", "renal"]) {
+      const v = d.sections.dosing[k];
+      assert.ok(Array.isArray(v) && v.length > 0 && v.every(x => x && x !== PENDING), `${d.id}.${k}`);
+    }
+    assert.ok(d.summary_30s.length >= 3, `${d.id} summary`);
+    assert.ok(d.sections.indications.length && d.sections.adverse.length && d.sections.warnings.length && d.sections.monitoring.length, d.id);
+    for (const sid of d.governance.source_ids) assert.ok(SOURCES[sid], `${d.id} source ${sid}`);
   }
 });
 
-test("Warfarin↔Amoxicillin interaction has Khmer text and WHO source", () => {
-  const r = INTERACTIONS["amoxicillin|warfarin"];
-  assert.equal(r.severity, "major");
-  assert.ok(r.mechanism_km && r.management_km);
-  assert.deepEqual(r.source_ids, ["src_who_001"]);
+test("imported drugs are never marked verified: review pending, registration unverified", () => {
+  for (const d of REAL) {
+    assert.equal(d.governance.review, "pending", d.id);
+    assert.notEqual(d.registration_kh.status, "registered", d.id);
+  }
 });
 
-test("Every drug dosing entry is either a placeholder or non-empty", () => {
+test("dosing figures are copied exactly from the source text", () => {
+  const a = JSON.stringify(need("amoxicillin").sections.dosing);
+  assert.ok(a.includes("500 mg"));
+  const e = JSON.stringify(need("enalapril").sections.dosing);
+  assert.ok(e.includes("2.5 mg") && e.includes("Category D"));
+  // sub-bullets (adult hypertension / heart failure) are preserved as separate lines
+  assert.ok(need("enalapril").sections.dosing.adult.length >= 2);
+});
+
+test("generated file is in sync with content/drugs (run npm run build:drugs)", () => {
+  const { drugs } = buildAll();
+  assert.equal(drugs.length, REAL.length);
+  assert.deepEqual(drugs.map(d => d.id), REAL.map(d => d.id));
+});
+
+test("interaction records: symmetric keys, valid severity, Khmer text, source ids exist", () => {
+  const keys = Object.keys(INTERACTIONS);
+  assert.ok(keys.length > 0);
+  for (const k of keys) {
+    const [a, b] = k.split("|");
+    assert.ok(a < b, `key not sorted: ${k}`);
+    const r = INTERACTIONS[k];
+    assert.ok(["major", "moderate", "minor"].includes(r.severity), k);
+    assert.ok(r.mechanism_km && r.management_km, k);
+    for (const sid of r.source_ids) assert.ok(SOURCES[sid], k);
+  }
+});
+
+test("Amoxicillin↔Warfarin is major and found from either direction", () => {
+  assert.equal(INTERACTIONS["amoxicillin|warfarin"].severity, "major");
+  assert.equal(lookupInteraction("amoxicillin", "warfarin", INTERACTIONS).severity, "major");
+});
+
+test("Amlodipine↔Simvastatin comes from the amlodipine source file", () => {
+  assert.equal(INTERACTIONS["amlodipine|simvastatin"].from, "amlodipine");
+});
+
+test("Amoxicillin does not get paired with an Amoxicillin+Clavulanic acid listing", () => {
+  assert.equal(INTERACTIONS["amoxicillin|amoxicillin-clavulanate"], undefined);
+});
+
+test("every drug dosing entry is either a placeholder or non-empty", () => {
   for (const d of DRUGS) {
     for (const [k, v] of Object.entries(d.sections.dosing)) {
       const ok = v === PENDING || (Array.isArray(v) && v.length > 0);

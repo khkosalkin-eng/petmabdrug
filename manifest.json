@@ -1,0 +1,17 @@
+{
+  "name": "PetMabDrug · ព័ត៌មានថ្នាំ និងជំងឺ",
+  "short_name": "PetMabDrug",
+  "description": "យោងថ្នាំ ជំងឺ និងអន្តរកម្មសម្រាប់បុគ្គលិកសុខាភិបាល (mock prototype)",
+  "lang": "km",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0F5C8C",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

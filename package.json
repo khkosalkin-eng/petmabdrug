@@ -1,0 +1,11 @@
+{
+  "name": "petmabdrug",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "PetMabDrug — clinical reference PWA (MVP prototype, mock data)",
+  "scripts": {
+    "test": "node --test tests/lib.test.mjs",
+    "start": "python3 -m http.server 8080"
+  }
+}

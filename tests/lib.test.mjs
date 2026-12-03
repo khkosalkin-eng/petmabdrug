@@ -128,3 +128,52 @@ test("draft entries exist in data but are flagged draft (filtered in the app)", 
   const drafts = [...DRUGS, ...DISEASES].filter(x => x.governance.status === "draft");
   assert.ok(drafts.length > 0);
 });
+
+// ---------- Amoxicillin data integrity (WHO-sourced content) ----------
+import { SOURCES, PENDING } from "../js/data.js";
+
+test("Amoxicillin: all four dosing populations filled with real (non-placeholder) lines", () => {
+  const a = DRUGS.find(d => d.id === "amoxicillin");
+  for (const k of ["adult", "child", "pregnancy", "renal"]) {
+    const v = a.sections.dosing[k];
+    assert.ok(Array.isArray(v) && v.length > 0, `${k} should be a non-empty array`);
+    assert.ok(v.every(x => typeof x === "string" && x.length > 0 && x !== PENDING));
+  }
+  assert.equal(a.sections.dosing.renal.length, 3); // eGFR >=30, 10-30, <10
+});
+
+test("Amoxicillin: cites WHO source and is marked pending clinical review (not 'verified')", () => {
+  const a = DRUGS.find(d => d.id === "amoxicillin");
+  assert.ok(a.governance.source_ids.includes("src_who_001"));
+  assert.ok(SOURCES.src_who_001);
+  assert.equal(a.governance.review, "pending");
+});
+
+test("Amoxicillin: Cambodian registration is NOT claimed without evidence", () => {
+  const a = DRUGS.find(d => d.id === "amoxicillin");
+  assert.notEqual(a.registration_kh.status, "registered");
+});
+
+test("Amoxicillin: key dose figures from the source are present exactly", () => {
+  const a = DRUGS.find(d => d.id === "amoxicillin");
+  const all = JSON.stringify(a.sections.dosing);
+  for (const needle of ["500 mg", "1000 mg", "25 mg/kg/day", "50 mg/kg/day", "40 mg/kg/dose", "80 mg/kg/day", "250 mg", "eGFR < 10 mL/min"]) {
+    assert.ok(all.includes(needle), `missing ${needle}`);
+  }
+});
+
+test("Warfarin↔Amoxicillin interaction has Khmer text and WHO source", () => {
+  const r = INTERACTIONS["amoxicillin|warfarin"];
+  assert.equal(r.severity, "major");
+  assert.ok(r.mechanism_km && r.management_km);
+  assert.deepEqual(r.source_ids, ["src_who_001"]);
+});
+
+test("Every drug dosing entry is either a placeholder or non-empty", () => {
+  for (const d of DRUGS) {
+    for (const [k, v] of Object.entries(d.sections.dosing)) {
+      const ok = v === PENDING || (Array.isArray(v) && v.length > 0);
+      assert.ok(ok, `${d.id}.${k}`);
+    }
+  }
+});

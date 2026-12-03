@@ -25,9 +25,14 @@ const { chromium } = require('playwright');
   ok('search empty state', (await page.textContent('#results')).includes('រកមិនឃើញ'));
 
   // drug detail
+  await page.goto('http://localhost:8080/index.html#/drug/amlodipine', { waitUntil: 'networkidle' });
+  ok('placeholder drug shows "being updated", not a number', (await page.textContent('#app')).includes('កំពុងធ្វើបច្ចុប្បន្នភាព'));
   await page.goto('http://localhost:8080/index.html#/drug/amoxicillin', { waitUntil: 'networkidle' });
-  ok('drug shows PENDING as Khmer text, not a number', (await page.textContent('#app')).includes('កំពុងធ្វើបច្ចុប្បន្នភាព'));
-  await page.screenshot({ path: 'screenshots/03-drug.png' });
+  const amox = await page.textContent('#app');
+  ok('Amoxicillin shows real WHO dosing (renal tiers)', amox.includes('eGFR 10 - 30 mL/min') && amox.includes('40 mg/kg/dose'));
+  ok('Amoxicillin shows pending-review badge, not "verified"', amox.includes('រង់ចាំការពិនិត្យគ្លីនិក') && !amox.includes('បានផ្ទៀងផ្ទាត់'));
+  ok('Amoxicillin lists all 4 interaction notes (Methotrexate, Allopurinol...)', amox.includes('Methotrexate') && amox.includes('Allopurinol'));
+  await page.screenshot({ path: 'screenshots/03-drug.png', fullPage: true });
 
   // draft drug hidden
   await page.goto('http://localhost:8080/index.html#/drug/enalapril', { waitUntil: 'networkidle' });

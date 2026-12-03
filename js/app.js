@@ -180,11 +180,14 @@ function viewDrug(id) {
   if (!d) return viewNotFound();
   trackRecent("drug", id);
   const pops = [["adult", "មនុស្សពេញវ័យ"], ["child", "កុមារ"], ["pregnancy", "ស្ត្រីមានផ្ទៃពោះ"], ["renal", "តម្រងនោមខ្សោយ (eGFR ↓)"]];
+  const isPending = v => v === PENDING || (Array.isArray(v) && v.length === 1 && v[0] === PENDING);
   const doseRow = ([k, label]) => {
     const v = d.sections.dosing[k];
-    return `<div class="dose-row"><b>${label}</b>${v === PENDING
-      ? `<span class="pending">កំពុងធ្វើបច្ចុប្បន្នភាព</span>`
-      : `<span>${esc(v)}</span>`}</div>`;
+    let value;
+    if (isPending(v) || v == null) value = `<span class="pending">កំពុងធ្វើបច្ចុប្បន្នភាព</span>`;
+    else if (Array.isArray(v)) value = `<ul>${v.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+    else value = `<span>${esc(v)}</span>`;
+    return `<div class="dose-row"><b>${label}</b>${value}</div>`;
   };
   const list = arr => `<ul>${arr.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
   const ints = d.sections.interactions.map(pid => PUB_DRUGS.find(x => x.id === pid)).filter(Boolean);
@@ -195,7 +198,7 @@ function viewDrug(id) {
       subtitle: d.name_km ? `${d.name_km} · ${d.drug_class}` : d.drug_class,
       right: favBtn("drug", id),
     })}
-    <div class="badges">${regBadge}<span class="badge">ស្ថានភាព: ${d.governance.status === "published" ? "បានផ្ទៀងផ្ទាត់" : "draft"}</span></div>
+    <div class="badges">${regBadge}<span class="badge ${d.governance.review === "pending" ? "warn" : ""}">${d.governance.review === "pending" ? "ប្រភព WHO · រង់ចាំការពិនិត្យគ្លីនិក" : "ទិន្នន័យសាកល្បង (mock)"}</span></div>
     <section class="summary"><h2>⚡ សង្ខេប ៣០ វិនាទី</h2><ul>${d.summary_30s.map(s => `<li>${esc(s)}</li>`).join("")}</ul></section>
     <nav class="tabs" aria-label="ផ្នែក">
       <a href="#" data-jump="dr-ov">ទិដ្ឋភាព</a>
@@ -212,7 +215,8 @@ function viewDrug(id) {
     </details>
     <details id="dr-ae"><summary>ផលប៉ះពាល់</summary>${list(d.sections.adverse)}</details>
     <details><summary>ការព្រមាន / ការហាមឃាត់</summary>${list(d.sections.warnings)}</details>
-    <details id="dr-int" open><summary>អន្តរកម្ម (${ints.length})</summary>
+    <details id="dr-int" open><summary>អន្តរកម្ម (${(d.sections.interaction_notes || []).length || ints.length})</summary>
+      ${d.sections.interaction_notes ? list(d.sections.interaction_notes) : ""}
       ${ints.length
         ? ints.map(x => `<a class="result" href="#/interactions?add=${esc(x.id)}">⚡ បន្ថែម ${esc(x.name_en)} ទៅពិនិត្យអន្តរកម្ម</a>`).join("")
         : `<p class="muted">មិនមានទិន្នន័យ</p>`}
@@ -316,8 +320,8 @@ function viewInteractions(params) {
       if (!items.length) continue;
       results += `<div class="sev-group"><div class="sev-head"><span>${SEV_LABEL[sev]}</span><span>${items.length}</span></div>
         ${items.map(r => `<div class="sev-item"><b class="en">${esc(drugName(r.drug_a))} ↔ ${esc(drugName(r.drug_b))}</b>
-          <div class="muted">យន្តការ: ${esc(r.mechanism_en)}</div>
-          <div>ការណែនាំ: ${esc(r.management_en)}</div></div>`).join("")}</div>`;
+          <div class="muted">យន្តការ: ${esc(r.mechanism_km || r.mechanism_en)}</div>
+          <div>ការណែនាំ: ${esc(r.management_km || r.management_en)}</div></div>`).join("")}</div>`;
     }
     if (res.missing.length) {
       results += `<div class="callout warn">⚠ ${res.missing.length} គូ​មិនមានទិន្នន័យ (មិនមែនមានន័យថាគ្មានអន្តរកម្មទេ):<br>

@@ -1,6 +1,6 @@
 // Service worker: offline-first app shell.
 // IMPORTANT: bump VERSION whenever any shell file changes, so clients fetch the new files.
-const VERSION = "pmd-v0.1.0";
+const VERSION = "pmd-v0.2.0";
 const SHELL = [
   "./",
   "./index.html",

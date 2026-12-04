@@ -198,10 +198,10 @@ details ul { padding-left: 20px; margin: 6px 0; }
 .sel-item span { flex: 1; font-weight: 600; }
 .addrow { display: flex; gap: 8px; margin: 10px 0; }
 .addrow select {
-  flex: 1; min-height: var(--touch-min); border-radius: var(--radius);
+  flex: 1; min-width: 0; text-overflow: ellipsis; min-height: var(--touch-min); border-radius: var(--radius);
   border: 1px solid var(--color-line); padding: 0 8px; background: #fff; font-family: var(--font-en);
 }
-.addrow .btn { width: auto; margin: 0; padding: 0 14px; }
+.addrow .btn { width: auto; flex: 0 0 auto; margin: 0; padding: 0 14px; white-space: nowrap; }
 .sev-group { border: 1px solid var(--color-line); border-radius: var(--radius); margin: 10px 0; overflow: hidden; }
 .sev-head { display: flex; justify-content: space-between; padding: 10px 12px; font-weight: 600; background: var(--color-surface); }
 .sev-item { padding: 10px 12px; font-size: 14px; border-top: 1px solid var(--color-line); }

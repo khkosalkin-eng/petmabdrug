@@ -136,9 +136,9 @@ import { buildAll } from "../scripts/build-drugs.mjs";
 const REAL = DRUGS.filter(d => d.governance.source_ids.some(s => s.startsWith("src_who")));
 const need = (id) => DRUGS.find(d => d.id === id);
 
-test("imports exactly 24 drugs from the five source files", () => {
-  assert.equal(REAL.length, 24);
-  assert.equal(new Set(REAL.map(d => d.id)).size, 24);
+test("imports exactly 48 drugs from the ten source files", () => {
+  assert.equal(REAL.length, 48);
+  assert.equal(new Set(REAL.map(d => d.id)).size, 48);
 });
 
 test("every imported drug: 4 dosing populations non-empty, no placeholders, cited source exists", () => {
@@ -208,4 +208,32 @@ test("every drug dosing entry is either a placeholder or non-empty", () => {
       assert.ok(ok, `${d.id}.${k}`);
     }
   }
+});
+
+test("source files contain no stray Thai/Chinese/Japanese characters", () => {
+  const bad = /[\u0E00-\u0E7F\u3000-\u30FF\u3400-\u9FFF\uFF00-\uFFEF]/u;
+  for (const d of REAL) assert.ok(!bad.test(JSON.stringify(d)), d.id);
+});
+
+test("topical and oral forms stay separate (eye/ear Ciprofloxacin is not oral Ciprofloxacin)", () => {
+  assert.ok(INTERACTIONS["ciprofloxacin|ferrous-folic"]);
+  assert.equal(INTERACTIONS["ciprofloxacin-eye-ear|ferrous-folic"], undefined);
+  assert.ok(need("ciprofloxacin-eye-ear") && need("ciprofloxacin"));
+});
+
+test('"គ្មាន" severity creates no checker record but keeps the page note (DMPA)', () => {
+  assert.ok(!Object.keys(INTERACTIONS).some(k => k.split("|").includes("dmpa")));
+  assert.ok(need("dmpa").sections.interaction_notes.length > 0);
+});
+
+test("files with extra === lines inside the body still parse all 7 sections (Levothyroxine)", () => {
+  const d = need("levothyroxine");
+  assert.ok(d.sections.monitoring.length > 0 && d.sections.interaction_notes.length === 3);
+  assert.equal(d.sections.dosing.adult.length, 2);
+});
+
+test("emergency drugs keep exact life-critical figures from the source", () => {
+  assert.ok(JSON.stringify(need("epinephrine").sections.dosing).includes("0.5 mg"));
+  assert.ok(JSON.stringify(need("magnesium-sulfate").sections.dosing).includes("4 g"));
+  assert.ok(JSON.stringify(need("naloxone").sections.dosing).includes("0.4 mg"));
 });

@@ -10,7 +10,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DIR = join(ROOT, "content", "drugs");
 const OUT = join(ROOT, "js", "drugs.generated.js");
 
-const SEV = { "ធ្ងន់ធ្ងរ": "major", "មធ្យម": "moderate", "ស្រាល": "minor" };
+const SEV = { "ធ្ងន់ធ្ងរ": "major", "មធ្យម": "moderate", "ស្រាល": "minor", "គ្មាន": "none" };
 const SEV_RANK = { major: 3, moderate: 2, minor: 1 };
 const KH_DIGITS = "០១២៣៤៥៦៧៨៩";
 const toArabic = s => s.replace(/[០-៩]/g, c => KH_DIGITS.indexOf(c));
@@ -24,6 +24,34 @@ const ID_OVERRIDE = {
   "Human Insulin (Regular / NPH)": "insulin-human",
   "Oral Rehydration Salts / ORS": "ors",
   "Salbutamol / Albuterol": "salbutamol",
+  "Levonorgestrel Emergency Contraceptive": "levonorgestrel-ec",
+  "Medroxyprogesterone Acetate / DMPA": "dmpa",
+  "Epinephrine / Adrenaline": "epinephrine",
+  "Ciprofloxacin Eye/Ear Drops": "ciprofloxacin-eye-ear",
+  "Hydrocortisone Cream / Ointment 1%": "hydrocortisone-topical",
+  "Clotrimazole Cream / Vaginal Tablet": "clotrimazole",
+  "Permethrin Cream / Lotion 5%": "permethrin",
+  "Magnesium Sulfate Injection": "magnesium-sulfate",
+  "Thiamine / Vitamin B1": "thiamine",
+  "Colecalciferol / Vitamin D3": "vitamin-d3",
+  "Ferrous Sulfate + Folic Acid": "ferrous-folic",
+};
+// ពាក្យស្គាល់ជំនួសទាំងស្រុង (ជៀសវាងផ្គូរខុស ឧ. ថ្នាំបន្តក់ Ciprofloxacin ≠ ថ្នាំលេប Ciprofloxacin)
+const TERMS_OVERRIDE = {
+  "ciprofloxacin-eye-ear": ["Ciprofloxacin Eye", "Ciprofloxacin Ear", "Ciloxan", "Ciprodex", "Ciplox"],
+  "tetracycline-eye-ointment": ["Tetracycline Eye", "Tetracycline 1%", "Achromycin"],
+  "hydrocortisone-topical": ["Hydrocortisone Cream", "Hydrocortisone 1%", "Cortaid", "Dermacort"],
+  "clotrimazole": ["Clotrimazole", "Canesten", "Mycelex"],
+  "permethrin": ["Permethrin", "Elimite", "Lyclear"],
+  "ethinylestradiol-levonorgestrel": ["Ethinylestradiol", "Microgynon", "Rigevidon", "Marvelon", "Combined oral contraceptive", "ថ្នាំពន្យារកំណើតប្រភេទលេប"],
+  "levonorgestrel-ec": ["Levonorgestrel Emergency", "Postinor", "Plan B", "NorLevo"],
+  "dmpa": ["DMPA", "Medroxyprogesterone", "Depo-Provera", "Sayana"],
+  "ferrous-folic": ["Ferrous", "Iron", "Folic acid", "Fefol", "ជាតិដែក"],
+  "zinc-sulfate": ["Zinc", "ស័ង្កសី"],
+  "vitamin-d3": ["Colecalciferol", "Vitamin D", "Vigantol", "វីតាមីន D"],
+  "thiamine": ["Thiamine", "Vitamin B1", "វីតាមីន B1"],
+  "epinephrine": ["Epinephrine", "Adrenaline", "EpiPen"],
+  "magnesium-sulfate": ["Magnesium sulfate", "Magnesium sulphate"],
 };
 // ពាក្យដែលប្រើស្គាល់ថ្នាំក្នុងអត្ថបទអន្តរកម្ម (បន្ថែមពីឈ្មោះ និងឈ្មោះពាណិជ្ជកម្ម)
 const EXTRA_TERMS = {
@@ -76,15 +104,22 @@ function parseInteractionLine(text, ctx) {
   const parts = text.split("៖").map(s => s.trim());
   if (parts.length !== 4) throw new Error(`${ctx}: អន្តរកម្មត្រូវមាន ៤ ផ្នែក (ថ្នាំ៖ហេតុផល៖គ្រប់គ្រង៖កម្រិត) ទទួលបាន ${parts.length}: "${text}"`);
   const [drug, mechanism, management, sevKm] = parts;
-  const severity = SEV[sevKm];
+  const severity = SEV[sevKm.replace(/\s*\(.*$/u, "").trim()]; // "ស្រាល (មានប្រយោជន៍)" → ស្រាល
   if (!severity) throw new Error(`${ctx}: កម្រិតអន្តរកម្មមិនស្គាល់ "${sevKm}"`);
-  return { drug, mechanism_km: mechanism, management_km: management, severity };
+  return { drug, mechanism_km: mechanism, management_km: management, severity, sevKm };
 }
 
+// ទប់ស្កាត់តួអក្សរថៃ/ចិន/ជប៉ុនដែលជាប់មកពីការចម្លងខុស (ធ្លាប់កើតមាន)
+const STRAY = /[\u0E00-\u0E7F\u3000-\u30FF\u3400-\u9FFF\uFF00-\uFFEF]/u;
 function parseDrug(chunk, file) {
+  chunk.split("\n").forEach((line, i) => {
+    const m = line.match(STRAY);
+    if (m) throw new Error(`${file}: តួអក្សរមិនមែនខ្មែរ/ឡាតាំង "${m[0]}" ក្នុងបន្ទាត់ "${line.slice(0, 60)}" — សូមកែឯកសារ .txt`);
+  });
   const parts = chunk.split(/^===\s*$/m);
   if (parts.length < 4) throw new Error(`${file}: រចនាសម្ព័ន្ធ === មិនគ្រប់ (${parts.length} ផ្នែក)`);
-  const [head, summaryBlock, body, tail] = parts;
+  const head = parts[0], summaryBlock = parts[1], tail = parts[parts.length - 1];
+  const body = parts.slice(2, -1).join("\n"); // ឯកសារខ្លះមាន === បន្ថែមកណ្តាលខ្លឹមសារ
   const hl = head.trim().split("\n").map(s => s.trim());
   const m = hl[0].match(/^(.*?)\s*\(([^()]*[ក-៿][^()]*)\)\s*$/u);
   if (!m) throw new Error(`${file}: ឈ្មោះថ្នាំមិនត្រូវទម្រង់ "English (ខ្មែរ)": "${hl[0]}"`);
@@ -132,7 +167,7 @@ function parseDrug(chunk, file) {
         adverse: bullets(S["4"].lines),
         warnings: bullets(S["5"].lines),
         interactions: [], // បំពេញពីក្រោយ
-        interaction_notes: interactionsParsed.map(i => `${i.drug}៖ ${i.mechanism_km} — ${i.management_km} (${Object.keys(SEV).find(k => SEV[k] === i.severity)})`),
+        interaction_notes: interactionsParsed.map(i => `${i.drug}៖ ${i.mechanism_km} — ${i.management_km} (${i.sevKm})`),
         pregnancy: parsedDosing.pregnancy,
         monitoring: bullets(S["7"].lines),
       },
@@ -152,6 +187,7 @@ function parseDrug(chunk, file) {
 }
 
 function termsFor(d) {
+  if (TERMS_OVERRIDE[d.id]) return TERMS_OVERRIDE[d.id].filter(x => x.length >= 3);
   const t = new Set();
   const base = d.name_en.replace(/\([^)]*\)/g, " ");
   for (const p of base.split("/")) if (p.trim()) t.add(p.trim());
@@ -189,6 +225,7 @@ export function buildAll() {
         if (other.id === from) continue;
         const hit = terms[other.id].some(t => new RegExp(`(^|[^A-Za-z])${reEsc(t)}([^A-Za-z]|$)`, "i").test(it.drug));
         if (!hit) continue;
+        if (it.severity === "none") continue; // "គ្មាន" = គ្មានអន្តរកម្ម — រក្សាតែក្នុងកំណត់ត្រាទំព័រថ្នាំ
         // Amoxicillin ដាច់ដោយឡែក មិនត្រូវផ្គូរនឹងបន្ទាត់ "Amoxicillin + Clavulanic acid"
         if (other.id === "amoxicillin" && /Clavulan|amoxiclav/i.test(it.drug)) continue;
         const key = [from, other.id].sort().join("|");

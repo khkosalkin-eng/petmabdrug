@@ -40,7 +40,7 @@ const { chromium } = require('playwright');
   ok('imported drug: **bold** rendered as <strong>, no raw asterisks', enal.includes('<strong>') && !(await page.textContent('#app')).includes('**'));
   ok('imported drug: registration shown as unverified vs DDF', (await page.textContent('#app')).includes('មិនទាន់ផ្ទៀងផ្ទាត់ DDF'));
   await page.goto('http://localhost:8080/index.html#/reference', { waitUntil: 'networkidle' });
-  ok('reference lists imported drugs (>= 25)', (await page.locator('a.result[href^="#/drug/"]').count()) >= 25);
+  ok('reference lists imported drugs (>= 50)', (await page.locator('a.result[href^="#/drug/"]').count()) >= 50);
 
   // draft drug hidden
   await page.goto('http://localhost:8080/index.html#/drug/mock-draft', { waitUntil: 'networkidle' });
